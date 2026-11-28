@@ -1,0 +1,6 @@
+{
+  "default": "jeroen",
+  "ontvangers": {
+    "jeroen": { "naam": "Jeroen Koopman", "iban": "" }
+  }
+}
