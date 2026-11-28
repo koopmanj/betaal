@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Betaalverzoek</title>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* Versleuteld betaalverzoek. De link bevat #<bestand>.<sleutel>; het #-deel gaat nooit naar de server.
+   Het bestand op de server is AES-256-GCM-versleuteld en zonder sleutel onleesbaar. */
+:root{color-scheme:light dark;--bg:light-dark(#e9ebee,#111317);--paper:light-dark(#fff,#1b1e23);--ink:light-dark(#1d2025,#eceef1);
+--mute:light-dark(#5d636c,#a3a9b2);--line:light-dark(#d9dce1,#2e333a);--ember:light-dark(#c4410f,#ff8a4c);--bad:light-dark(#a3221a,#ff8b80)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif}
+main{max-width:520px;margin:0 auto;padding:24px 16px 40px}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:20px;margin-bottom:14px}
+.who{color:var(--mute);margin:0}
+.amt{font-size:clamp(44px,14vw,64px);font-weight:800;color:var(--ember);line-height:1.05;margin:4px 0 2px;font-variant-numeric:tabular-nums}
+.what{font-weight:600;margin:0}
+ol{list-style:none;margin:14px 0 0;padding:0}
+li{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-top:1px dashed var(--line)}
+li span:last-child{white-space:nowrap;font-variant-numeric:tabular-nums}
+.btn{display:flex;align-items:center;justify-content:center;width:100%;min-height:48px;border-radius:12px;border:0;background:var(--ember);color:#fff;font:inherit;font-weight:700;text-decoration:none;margin-top:14px}
+.field{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 0;border-top:1px dashed var(--line)}
+.field span{display:block;font-size:13px;color:var(--mute)}
+.field b{font-variant-numeric:tabular-nums;word-break:break-word}
+button.copy{font:inherit;font-weight:600;min-height:44px;padding:8px 14px;border-radius:10px;border:1px solid var(--line);background:var(--paper);color:var(--ink);cursor:pointer;white-space:nowrap}
+h2{font-size:16px;margin:0 0 8px}
+details summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+details img{width:100%;border-radius:10px;margin-top:8px;display:block}
+.note{font-size:13px;color:var(--mute);text-align:center}
+.err{color:var(--bad);font-weight:600}
+</style>
+</head>
+<body>
+<main id="app"><div class="card"><p class="who">Betaalverzoek openen…</p></div></main>
+<script>
+{
+const app=document.getElementById('app');
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const eur=c=>(c/100).toFixed(2).replace('.',',');
+const fail=m=>{app.innerHTML='';const c=el('div','card');c.appendChild(el('p','err',m));app.appendChild(c)};
+const b64u=s=>{s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';return Uint8Array.from(atob(s),c=>c.charCodeAt(0))};
+async function main(){
+  const m=location.hash.slice(1).match(/^([0-9a-f]{24})\.([A-Za-z0-9_-]{43})$/);
+  if(!m)return fail('Deze link is onvolledig. Vraag de afzender om een nieuwe link.');
+  let d;
+  try{
+    const r=await fetch(m[1]+'.bin',{cache:'no-store'});if(!r.ok)throw 0;
+    const buf=new Uint8Array(await r.arrayBuffer());
+    const key=await crypto.subtle.importKey('raw',b64u(m[2]),'AES-GCM',false,['decrypt']);
+    const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:buf.slice(0,12)},key,buf.slice(12));
+    d=JSON.parse(new TextDecoder().decode(pt));
+  }catch(e){return fail('Dit betaalverzoek kan niet worden geopend. De link klopt niet of is verlopen.')}
+  app.innerHTML='';
+  const c=el('div','card');
+  c.appendChild(el('p','who',`${d.van} vraagt ${d.naar?'aan '+d.naar:''}`));
+  c.appendChild(el('div','amt','€ '+eur(d.bedrag)));
+  c.appendChild(el('p','what',`${d.plaats} · ${d.datum}`));
+  const ol=el('ol');(d.regels||[]).forEach(([n,v])=>{const li=el('li');li.appendChild(el('span',null,n));li.appendChild(el('span',null,'€ '+eur(v)));ol.appendChild(li)});c.appendChild(ol);
+  if(typeof d.tikkie==='string'&&/^https:\/\/tikkie\.me\/pay\//.test(d.tikkie)){const a=el('a','btn','Betaal met Tikkie');a.href=d.tikkie;a.rel='noopener noreferrer';c.appendChild(a)}
+  app.appendChild(c);
+  const o=el('div','card');o.appendChild(el('h2',null,'Of zelf overmaken'));
+  const iban=String(d.iban||'').replace(/\s+/g,'').toUpperCase();
+  const rows=[['IBAN',iban.replace(/(.{4})/g,'$1 ').trim(),iban],['Ten name van',d.van,d.van],['Bedrag',eur(d.bedrag),eur(d.bedrag)],['Omschrijving',d.omschrijving,d.omschrijving]];
+  rows.forEach(([l,v,cp])=>{const f=el('div','field');const w=el('div');w.appendChild(el('span',null,l));w.appendChild(el('b',null,v));f.appendChild(w);const b=el('button','copy','Kopieer');
+    b.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(cp);b.textContent='Gekopieerd ✓'}catch(e){b.textContent='Selecteer en kopieer'}setTimeout(()=>b.textContent='Kopieer',2000)});f.appendChild(b);o.appendChild(f)});
+  app.appendChild(o);
+  if(typeof d.bon==='string'&&d.bon.startsWith('data:image/jpeg;base64,')){const b=el('div','card');const det=el('details');det.appendChild(el('summary',null,`Bekijk de bon (totaal € ${eur(d.bontotaal)})`));const img=el('img');img.alt='Foto van de bon';img.src=d.bon;det.appendChild(img);b.appendChild(det);app.appendChild(b)}
+  app.appendChild(el('p','note','Versleuteld verzoek: alleen leesbaar met deze link. Je betaalt zelf vanuit je eigen bank of via Tikkie.'));
+  document.title=`€ ${eur(d.bedrag)} aan ${d.van}`;
+}
+main();
+}
+</script>
+</body>
+</html>
