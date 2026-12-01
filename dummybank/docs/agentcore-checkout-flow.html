@@ -1,0 +1,268 @@
+<title>AgentCore checkout-flow</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap">
+<style>
+/* Layout: the journey as four screens side by side, then the same story as a sequence diagram underneath. */
+:root{
+  --bg:#f2f4f6; --surface:#ffffff; --band:#f8f9fb; --ink:#15212b; --mute:#566573; --line:#cfd6dc;
+  --bank:#0c5f6b; --bank-soft:#e0eef0; --open:#9a5a00; --open-soft:#fbefd9; --done:#1f6b45; --done-soft:#e1f1e7;
+  --display:"Space Grotesk",system-ui,sans-serif; --body:Inter,system-ui,sans-serif; --mono:"IBM Plex Mono",ui-monospace,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#10171d; --surface:#18222a; --band:#141d24; --ink:#e6ecf0; --mute:#9aa8b4; --line:#33414c;
+  --bank:#6cc6d2; --bank-soft:#17333a; --open:#f0b860; --open-soft:#3a2c12; --done:#7fd0a2; --done-soft:#173326; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#10171d; --surface:#18222a; --band:#141d24; --ink:#e6ecf0; --mute:#9aa8b4; --line:#33414c;
+  --bank:#6cc6d2; --bank-soft:#17333a; --open:#f0b860; --open-soft:#3a2c12; --done:#7fd0a2; --done-soft:#173326; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font:16px/1.6 var(--body);padding-block:40px 64px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1120px;margin:0 auto;display:flex;flex-direction:column;gap:48px}
+.col{max-width:68ch}
+h1,h2,h3{font-family:var(--display);font-weight:600;line-height:1.2;text-wrap:balance;margin:0}
+h1{font-size:clamp(28px,5vw,42px)} h2{font-size:24px} h3{font-size:16px}
+p{margin:0} section{display:flex;flex-direction:column;gap:16px}
+.eyebrow{font:500 12px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
+.lead{font-size:18px;color:var(--mute)}
+code{font:13px var(--mono);background:var(--bank-soft);padding:1px 5px;border-radius:4px}
+.small{color:var(--mute);font-size:14.5px}
+
+.journey{display:grid;grid-template-columns:repeat(auto-fit,minmax(235px,1fr));gap:14px}
+.step{display:flex;flex-direction:column;gap:10px;min-width:0}
+.step .where{font:500 12px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
+.screen{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:8px;min-height:250px;font-size:14px}
+.bar{font:500 11px var(--mono);color:var(--mute);border-bottom:1px solid var(--line);padding-bottom:8px}
+.bubble{padding:8px 11px;border-radius:12px;max-width:88%;line-height:1.4}
+.bubble.me{align-self:flex-end;background:var(--bank-soft)}
+.bubble.bot{align-self:flex-start;background:var(--band);border:1px solid var(--line)}
+.fake-btn{align-self:flex-start;font-weight:600;padding:7px 12px;border-radius:8px;background:var(--bank);color:var(--surface)}
+.fake-btn.wide{align-self:stretch;text-align:center}
+.frame{border:1.5px dashed var(--bank);border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:6px}
+.frame .tag{font:500 11px var(--mono);color:var(--bank)}
+.row{display:flex;justify-content:space-between;gap:10px;font-variant-numeric:tabular-nums}
+.row span:last-child{white-space:nowrap}
+.row.total{font-weight:600;border-top:1px solid var(--line);padding-top:6px}
+.field{border:1px solid var(--line);border-radius:7px;padding:7px 9px;color:var(--mute);font:13px var(--mono)}
+.ok{color:var(--done);font-weight:600}
+.under{font-size:14px;color:var(--mute)} .under b{color:var(--ink);font-weight:600}
+
+figure{margin:0;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:16px}
+.scroll{overflow-x:auto} figure svg{display:block;min-width:980px;width:100%;height:auto;color:var(--ink);font-family:var(--body)}
+figcaption{color:var(--mute);font-size:14px;margin-top:12px;max-width:80ch}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+.box{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:16px;display:flex;flex-direction:column;gap:8px;min-width:0;font-size:14.5px}
+.box ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px}
+.tbl{overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:8px}
+table{border-collapse:collapse;width:100%;min-width:560px;font-size:14.5px}
+th,td{text-align:left;vertical-align:top;padding:10px 14px;border-top:1px solid var(--line)}
+tr:first-child th{border-top:0;font:500 12px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
+</style>
+
+<div class="wrap">
+  <header class="col" style="display:flex;flex-direction:column;gap:14px">
+    <span class="eyebrow">AWS AgentCore payments · agentic commerce</span>
+    <h1>Hoe een winkelagent een betaling aanneemt</h1>
+    <p class="lead">De koper blijft in het gesprek met de agent, keurt het mandje goed in een venster van AWS en betaalt bij de betaalaanbieder van de winkelier. De agent stelt het mandje samen, maar kan zelf niets afrekenen.</p>
+  </header>
+
+  <section>
+    <h2>Wat de koper meemaakt</h2>
+    <div class="journey">
+      <div class="step">
+        <span class="where">1 · In de chat</span>
+        <div class="screen" aria-hidden="true">
+          <div class="bar">Koffiebar De Boon · assistent</div>
+          <div class="bubble me">Twee zakken espressobonen graag.</div>
+          <div class="bubble bot">Dat is € 27,90 inclusief verzending. Zal ik de afrekening klaarzetten?</div>
+          <div class="bubble me">Ja.</div>
+          <span class="fake-btn">Naar afrekenen</span>
+        </div>
+        <p class="under"><b>Onder water:</b> de agent legt het mandje vast als betaalintentie. Er is nog geen contact met de betaalaanbieder. Stappen 1–4.</p>
+      </div>
+      <div class="step">
+        <span class="where">2 · Goedkeuren</span>
+        <div class="screen" aria-hidden="true">
+          <div class="bar">koffiebardeboon.example/checkout</div>
+          <div class="frame">
+            <span class="tag">Venster van AWS</span>
+            <b>Koffiebar De Boon B.V.</b>
+            <div class="row"><span>2× Espressobonen 500 g</span><span>€ 23,00</span></div>
+            <div class="row"><span>Verzending</span><span>€ 4,90</span></div>
+            <div class="row total"><span>Totaal</span><span>€ 27,90</span></div>
+            <span class="fake-btn wide">Goedkeuren</span>
+          </div>
+        </div>
+        <p class="under"><b>Onder water:</b> het venster leest de bedragen uit wat AWS heeft opgeslagen, niet uit wat de agent zei. De goedkeuring wordt ondertekend vastgelegd. Stappen 5–12.</p>
+      </div>
+      <div class="step">
+        <span class="where">3 · Betalen</span>
+        <div class="screen" aria-hidden="true">
+          <div class="bar">koffiebardeboon.example/checkout</div>
+          <div class="frame">
+            <span class="tag">Formulier van de betaalaanbieder</span>
+            <div class="field">Kaartnummer</div>
+            <div class="field">MM / JJ &nbsp; CVC</div>
+            <span class="fake-btn wide">Betaal € 27,90</span>
+          </div>
+        </div>
+        <p class="under"><b>Onder water:</b> pas nu wordt de betaalaanbieder aangeroepen, en alleen als de goedkeuring bij dit mandje hoort en minder dan 15 minuten oud is. Stappen 13–18.</p>
+      </div>
+      <div class="step">
+        <span class="where">4 · Terug in de chat</span>
+        <div class="screen" aria-hidden="true">
+          <div class="bar">Koffiebar De Boon · assistent</div>
+          <div class="bubble bot"><span class="ok">Betaald.</span> Je bestelling van € 27,90 is geplaatst en gaat morgen op de post.</div>
+        </div>
+        <p class="under"><b>Onder water:</b> de backend bevestigt de betaling; de agent leest alleen de status uit. Stappen 19–24.</p>
+      </div>
+    </div>
+    <p class="small col">De schermen zijn een schets van de rolverdeling met een verzonnen winkel. Hoe het venster van AWS er werkelijk uitziet heb ik niet gezien.</p>
+  </section>
+
+  <section>
+    <h2>Wat er technisch gebeurt</h2>
+    <figure>
+      <div class="scroll"><svg viewBox="0 0 1100 1316" role="img" aria-label="Sequentiediagram van de AgentCore-checkout: de agent maakt alleen de betaalintentie en leest de status; goedkeuring, afrekenen en bevestigen lopen via de pagina en de backend van de winkelier.">
+<defs><marker id="sa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 10 5 0 10z" fill="currentColor"/></marker></defs>
+<rect x="4" y="86" width="1092" height="194" rx="6" fill="var(--band)" stroke="var(--line)"/>
+<text x="16" y="104" font-size="11" font-weight="600" letter-spacing="1" fill="var(--mute)">1 · WINKELEN IN DE CHAT</text>
+<rect x="4" y="300" width="1092" height="394" rx="6" fill="var(--band)" stroke="var(--line)"/>
+<text x="16" y="318" font-size="11" font-weight="600" letter-spacing="1" fill="var(--mute)">2 · GOEDKEUREN</text>
+<rect x="4" y="714" width="1092" height="274" rx="6" fill="var(--band)" stroke="var(--line)"/>
+<text x="16" y="732" font-size="11" font-weight="600" letter-spacing="1" fill="var(--mute)">3 · BETALEN</text>
+<rect x="4" y="1008" width="1092" height="274" rx="6" fill="var(--band)" stroke="var(--line)"/>
+<text x="16" y="1026" font-size="11" font-weight="600" letter-spacing="1" fill="var(--mute)">4 · AFRONDEN</text>
+<line x1="90" y1="64" x2="90" y2="1310" stroke="var(--line)" stroke-width="1.5"/>
+<line x1="274" y1="64" x2="274" y2="1310" stroke="var(--line)" stroke-width="1.5"/>
+<line x1="458" y1="64" x2="458" y2="1310" stroke="var(--line)" stroke-width="1.5"/>
+<line x1="642" y1="64" x2="642" y2="1310" stroke="var(--line)" stroke-width="1.5"/>
+<line x1="826" y1="64" x2="826" y2="1310" stroke="var(--line)" stroke-width="1.5"/>
+<line x1="1010" y1="64" x2="1010" y2="1310" stroke="var(--line)" stroke-width="1.5"/>
+<rect x="228" y="326" width="92" height="868" rx="6" fill="var(--open-soft)" stroke="var(--open)" stroke-dasharray="4 3"/>
+<text x="274" y="754.0" text-anchor="middle" font-size="11.5" font-weight="600" fill="var(--open)">agent doet</text>
+<text x="274" y="770.0" text-anchor="middle" font-size="11.5" font-weight="600" fill="var(--open)">hier niet mee</text>
+<rect x="8" y="10" width="164" height="52" rx="6" fill="var(--surface)" stroke="currentColor" stroke-width="1.2"/>
+<text x="90" y="32" text-anchor="middle" font-size="13" font-weight="600" fill="currentColor">Koper</text>
+<text x="90" y="49" text-anchor="middle" font-size="11" fill="var(--mute)">mens</text>
+<rect x="192" y="10" width="164" height="52" rx="6" fill="var(--surface)" stroke="currentColor" stroke-width="1.2"/>
+<text x="274" y="32" text-anchor="middle" font-size="13" font-weight="600" fill="currentColor">Winkelagent</text>
+<text x="274" y="49" text-anchor="middle" font-size="11" fill="var(--mute)">taalmodel + tools</text>
+<rect x="376" y="10" width="164" height="52" rx="6" fill="var(--surface)" stroke="currentColor" stroke-width="1.2"/>
+<text x="458" y="32" text-anchor="middle" font-size="13" font-weight="600" fill="currentColor">Checkout-pagina</text>
+<text x="458" y="49" text-anchor="middle" font-size="11" fill="var(--mute)">van de winkelier</text>
+<rect x="560" y="10" width="164" height="52" rx="6" fill="var(--surface)" stroke="currentColor" stroke-width="1.2"/>
+<text x="642" y="32" text-anchor="middle" font-size="13" font-weight="600" fill="currentColor">Backend</text>
+<text x="642" y="49" text-anchor="middle" font-size="11" fill="var(--mute)">van de winkelier</text>
+<rect x="744" y="10" width="164" height="52" rx="6" fill="var(--surface)" stroke="var(--bank)" stroke-width="2"/>
+<text x="826" y="32" text-anchor="middle" font-size="13" font-weight="600" fill="currentColor">AgentCore payments</text>
+<text x="826" y="49" text-anchor="middle" font-size="11" fill="var(--mute)">AWS</text>
+<rect x="928" y="10" width="164" height="52" rx="6" fill="var(--surface)" stroke="currentColor" stroke-width="1.2"/>
+<text x="1010" y="32" text-anchor="middle" font-size="13" font-weight="600" fill="currentColor">Betaalaanbieder</text>
+<text x="1010" y="49" text-anchor="middle" font-size="11" fill="var(--mute)">Stripe, PayPal, Amazon Pay</text>
+<line x1="102" y1="132" x2="272" y2="132" stroke="currentColor" stroke-width="1.3" marker-end="url(#sa)"/>
+<circle cx="90" cy="132" r="10" fill="var(--surface)" stroke="currentColor" stroke-width="1.2"/><text x="90" y="136" text-anchor="middle" font-size="10.5" font-weight="600" fill="currentColor">1</text>
+<text x="190.0" y="125" text-anchor="middle" font-size="11.5" fill="currentColor" stroke="var(--band)" stroke-width="4" paint-order="stroke" stroke-linejoin="round">wil 2 zakken espressobonen</text>
+<line x1="286" y1="172" x2="824" y2="172" stroke="currentColor" stroke-width="1.3" marker-end="url(#sa)"/>
+<circle cx="274" cy="172" r="10" fill="var(--surface)" stroke="currentColor" stroke-width="1.2"/><text x="274" y="176" text-anchor="middle" font-size="10.5" font-weight="600" fill="currentColor">2</text>
+<text x="296" y="165" text-anchor="start" font-size="11.5" fill="currentColor" font-family="var(--mono)" stroke="var(--band)" stroke-width="4" paint-order="stroke" stroke-linejoin="round">CreatePaymentIntent</text>
+<line x1="814" y1="212" x2="276" y2="212" stroke="currentColor" stroke-width="1.3" stroke-dasharray="5 4" marker-end="url(#sa)"/>
+<circle cx="826" cy="212" r="10" fill="var(--surface)" stroke="currentColor" stroke-width="1.2"/><text x="826" y="216" text-anchor="middle" font-size="10.5" font-weight="600" fill="currentColor">3</text>
+<text x="804" y="205" text-anchor="end" font-size="11.5" fill="currentColor" stroke="var(--band)" stroke-width="4" paint-order="stroke" stroke-linejoin="round">intent-ID, status CREATED</text>
+<line x1="262" y1="252" x2="92" y2="252" stroke="currentColor" stroke-width="1.3" marker-end="url(#sa)"/>
+<circle cx="274" cy="252" r="10" fill="var(--surface)" stroke="currentColor" stroke-width="1.2"/><text x="274" y="256" text-anchor="middle" font-size="10.5" font-weight="600" fill="currentColor">4</text>
+<text x="174.0" y="245" text-anchor="middle" font-size="11.5" fill="currentColor" stroke="var(--band)" stroke-width="4" paint-order="stroke" stroke-linejoin="round">link naar checkout</text>
+<line x1="102" y1="346" x2="456" y2="346" stroke="currentColor" stroke-width="1.3" marker-end="url(#sa)"/>
+<circle cx="90" cy="346" r="10" fill="var(--surface)" stroke="currentColor" stroke-width="1.2"/><text x="90" y="350" text-anchor="middle" font-size="10.5" font-weight="600" fill="currentColor">5</text>
+<text x="112" y="339" text-anchor="start" font-size="11.5" fill="currentColor" stroke="var(--band)" stroke-width="4" paint-order="stroke" stroke-linejoin="round">opent de checkout-pagina</text>
+<line x1="470" y1="386" x2="640" y2="386" stroke="currentColor" stroke-width="1.3" marker-end="url(#sa)"/>
+<circle cx="458" cy="386" r="10" fill="var(--surface)" stroke="currentColor" stroke-width="1.2"/><text x="458" y="390" text-anchor="middle" font-size="10.5" font-weight="600" fill="currentColor">6</text>
+<text x="558.0" y="379" text-anchor="middle" font-size="11.5" fill="currentColor" stroke="var(--band)" stroke-width="4" paint-order="stroke" stroke-linejoin="round">vraagt goedkeuringslink</text>
+<line x1="654" y1="426" x2="824" y2="426" stroke="currentColor" stroke-width="1.3" marker-end="url(#sa)"/>
+<circle cx="642" cy="426" r="10" fill="var(--surface)" stroke="currentColor" stroke-width="1.2"/><text x="642" y="430" text-anchor="middle" font-size="10.5" font-weight="600" fill="currentColor">7</text>
+<text x="742.0" y="419" text-anchor="middle" font-size="11.5" fill="currentColor" font-family="var(--mono)" stroke="var(--band)" stroke-width="4" paint-order="stroke" stroke-linejoin="round">CreateBuyerApprovalUrl</text>
+<line x1="814" y1="466" x2="644" y2="466" stroke="currentColor" stroke-width="1.3" stroke-dasharray="5 4" marker-end="url(#sa)"/>
+<circle cx="826" cy="466" r="10" fill="var(--surface)" stroke="currentColor" stroke-width="1.2"/><text x="826" y="470" text-anchor="middle" font-size="10.5" font-weight="600" fill="currentColor">8</text>
+<text x="726.0" y="459" text-anchor="middle" font-size="11.5" fill="currentColor" stroke="var(--band)" stroke-width="4" paint-order="stroke" stroke-linejoin="round">approval-URL, eenmalig</text>
+<line x1="630" y1="506" x2="460" y2="506" stroke="currentColor" stroke-width="1.3" stroke-dasharray="5 4" marker-end="url(#sa)"/>
+<circle cx="642" cy="506" r="10" fill="var(--surface)" stroke="currentColor" stroke-width="1.2"/><text x="642" y="510" text-anchor="middle" font-size="10.5" font-weight="600" fill="currentColor">9</text>
+<text x="542.0" y="499" text-anchor="middle" font-size="11.5" fill="currentColor" stroke="var(--band)" stroke-width="4" paint-order="stroke" stroke-linejoin="round">approval-URL</text>
+<line x1="470" y1="546" x2="824" y2="546" stroke="currentColor" stroke-width="1.3" marker-end="url(#sa)"/>
+<circle cx="458" cy="546" r="10" fill="var(--surface)" stroke="currentColor" stroke-width="1.2"/><text x="458" y="550" text-anchor="middle" font-size="10.5" font-weight="600" fill="currentColor">10</text>
+<text x="480" y="539" text-anchor="start" font-size="11.5" fill="currentColor" stroke="var(--band)" stroke-width="4" paint-order="stroke" stroke-linejoin="round">laadt de widget in een iframe</text>
+<line x1="814" y1="586" x2="92" y2="586" stroke="currentColor" stroke-width="1.3" stroke-dasharray="5 4" marker-end="url(#sa)"/>
+<circle cx="826" cy="586" r="10" fill="var(--surface)" stroke="currentColor" stroke-width="1.2"/><text x="826" y="590" text-anchor="middle" font-size="10.5" font-weight="600" fill="currentColor">11</text>
+<text x="804" y="579" text-anchor="end" font-size="11.5" fill="currentColor" stroke="var(--band)" stroke-width="4" paint-order="stroke" stroke-linejoin="round">toont winkelier, regels en totaal uit de opgeslagen intent</text>
+<line x1="102" y1="626" x2="824" y2="626" stroke="currentColor" stroke-width="1.3" marker-end="url(#sa)"/>
+<circle cx="90" cy="626" r="10" fill="var(--surface)" stroke="currentColor" stroke-width="1.2"/><text x="90" y="630" text-anchor="middle" font-size="10.5" font-weight="600" fill="currentColor">12</text>
+<text x="112" y="619" text-anchor="start" font-size="11.5" fill="currentColor" stroke="var(--band)" stroke-width="4" paint-order="stroke" stroke-linejoin="round">klikt Goedkeuren</text>
+<rect x="676" y="651" width="300" height="24" rx="4" fill="var(--done-soft)" stroke="var(--done)"/><text x="826" y="667" text-anchor="middle" font-size="11.5" fill="currentColor">legt ondertekend mandate vast, 15 minuten bruikbaar</text>
+<line x1="470" y1="760" x2="640" y2="760" stroke="currentColor" stroke-width="1.3" marker-end="url(#sa)"/>
+<circle cx="458" cy="760" r="10" fill="var(--surface)" stroke="currentColor" stroke-width="1.2"/><text x="458" y="764" text-anchor="middle" font-size="10.5" font-weight="600" fill="currentColor">13</text>
+<text x="558.0" y="753" text-anchor="middle" font-size="11.5" fill="currentColor" stroke="var(--band)" stroke-width="4" paint-order="stroke" stroke-linejoin="round">goedkeuring bevestigd</text>
+<line x1="654" y1="800" x2="824" y2="800" stroke="currentColor" stroke-width="1.3" marker-end="url(#sa)"/>
+<circle cx="642" cy="800" r="10" fill="var(--surface)" stroke="currentColor" stroke-width="1.2"/><text x="642" y="804" text-anchor="middle" font-size="10.5" font-weight="600" fill="currentColor">14</text>
+<text x="742.0" y="793" text-anchor="middle" font-size="11.5" fill="currentColor" font-family="var(--mono)" stroke="var(--band)" stroke-width="4" paint-order="stroke" stroke-linejoin="round">InitiatePaymentIntent</text>
+<line x1="838" y1="840" x2="1008" y2="840" stroke="currentColor" stroke-width="1.3" marker-end="url(#sa)"/>
+<circle cx="826" cy="840" r="10" fill="var(--surface)" stroke="currentColor" stroke-width="1.2"/><text x="826" y="844" text-anchor="middle" font-size="10.5" font-weight="600" fill="currentColor">15</text>
+<text x="926.0" y="833" text-anchor="middle" font-size="11.5" fill="currentColor" stroke="var(--band)" stroke-width="4" paint-order="stroke" stroke-linejoin="round">start checkout</text>
+<line x1="814" y1="880" x2="644" y2="880" stroke="currentColor" stroke-width="1.3" stroke-dasharray="5 4" marker-end="url(#sa)"/>
+<circle cx="826" cy="880" r="10" fill="var(--surface)" stroke="currentColor" stroke-width="1.2"/><text x="826" y="884" text-anchor="middle" font-size="10.5" font-weight="600" fill="currentColor">16</text>
+<text x="726.0" y="873" text-anchor="middle" font-size="11.5" fill="currentColor" font-family="var(--mono)" stroke="var(--band)" stroke-width="4" paint-order="stroke" stroke-linejoin="round">partnerIntentData</text>
+<line x1="630" y1="920" x2="460" y2="920" stroke="currentColor" stroke-width="1.3" stroke-dasharray="5 4" marker-end="url(#sa)"/>
+<circle cx="642" cy="920" r="10" fill="var(--surface)" stroke="currentColor" stroke-width="1.2"/><text x="642" y="924" text-anchor="middle" font-size="10.5" font-weight="600" fill="currentColor">17</text>
+<text x="542.0" y="913" text-anchor="middle" font-size="11.5" fill="currentColor" stroke="var(--band)" stroke-width="4" paint-order="stroke" stroke-linejoin="round">gegevens voor het formulier</text>
+<line x1="102" y1="960" x2="1008" y2="960" stroke="currentColor" stroke-width="1.3" marker-end="url(#sa)"/>
+<circle cx="90" cy="960" r="10" fill="var(--surface)" stroke="currentColor" stroke-width="1.2"/><text x="90" y="964" text-anchor="middle" font-size="10.5" font-weight="600" fill="currentColor">18</text>
+<text x="112" y="953" text-anchor="start" font-size="11.5" fill="currentColor" stroke="var(--band)" stroke-width="4" paint-order="stroke" stroke-linejoin="round">betaalt in het formulier van de aanbieder; kaartgegevens gaan alleen daarheen</text>
+<line x1="470" y1="1054" x2="640" y2="1054" stroke="currentColor" stroke-width="1.3" marker-end="url(#sa)"/>
+<circle cx="458" cy="1054" r="10" fill="var(--surface)" stroke="currentColor" stroke-width="1.2"/><text x="458" y="1058" text-anchor="middle" font-size="10.5" font-weight="600" fill="currentColor">19</text>
+<text x="558.0" y="1047" text-anchor="middle" font-size="11.5" fill="currentColor" stroke="var(--band)" stroke-width="4" paint-order="stroke" stroke-linejoin="round">betaling afgerond</text>
+<line x1="654" y1="1094" x2="824" y2="1094" stroke="currentColor" stroke-width="1.3" marker-end="url(#sa)"/>
+<circle cx="642" cy="1094" r="10" fill="var(--surface)" stroke="currentColor" stroke-width="1.2"/><text x="642" y="1098" text-anchor="middle" font-size="10.5" font-weight="600" fill="currentColor">20</text>
+<text x="742.0" y="1087" text-anchor="middle" font-size="11.5" fill="currentColor" font-family="var(--mono)" stroke="var(--band)" stroke-width="4" paint-order="stroke" stroke-linejoin="round">AuthorizePaymentIntent</text>
+<line x1="838" y1="1134" x2="1008" y2="1134" stroke="currentColor" stroke-width="1.3" marker-end="url(#sa)"/>
+<circle cx="826" cy="1134" r="10" fill="var(--surface)" stroke="currentColor" stroke-width="1.2"/><text x="826" y="1138" text-anchor="middle" font-size="10.5" font-weight="600" fill="currentColor">21</text>
+<text x="926.0" y="1127" text-anchor="middle" font-size="11.5" fill="currentColor" stroke="var(--band)" stroke-width="4" paint-order="stroke" stroke-linejoin="round">bevestigt de betaling</text>
+<line x1="814" y1="1174" x2="644" y2="1174" stroke="currentColor" stroke-width="1.3" stroke-dasharray="5 4" marker-end="url(#sa)"/>
+<circle cx="826" cy="1174" r="10" fill="var(--surface)" stroke="currentColor" stroke-width="1.2"/><text x="826" y="1178" text-anchor="middle" font-size="10.5" font-weight="600" fill="currentColor">22</text>
+<text x="726.0" y="1167" text-anchor="middle" font-size="11.5" fill="currentColor" stroke="var(--band)" stroke-width="4" paint-order="stroke" stroke-linejoin="round">status CAPTURED</text>
+<line x1="286" y1="1214" x2="824" y2="1214" stroke="currentColor" stroke-width="1.3" marker-end="url(#sa)"/>
+<circle cx="274" cy="1214" r="10" fill="var(--surface)" stroke="currentColor" stroke-width="1.2"/><text x="274" y="1218" text-anchor="middle" font-size="10.5" font-weight="600" fill="currentColor">23</text>
+<text x="296" y="1207" text-anchor="start" font-size="11.5" fill="currentColor" font-family="var(--mono)" stroke="var(--band)" stroke-width="4" paint-order="stroke" stroke-linejoin="round">GetPaymentIntent</text>
+<line x1="262" y1="1254" x2="92" y2="1254" stroke="currentColor" stroke-width="1.3" marker-end="url(#sa)"/>
+<circle cx="274" cy="1254" r="10" fill="var(--surface)" stroke="currentColor" stroke-width="1.2"/><text x="274" y="1258" text-anchor="middle" font-size="10.5" font-weight="600" fill="currentColor">24</text>
+<text x="174.0" y="1247" text-anchor="middle" font-size="11.5" fill="currentColor" stroke="var(--band)" stroke-width="4" paint-order="stroke" stroke-linejoin="round">meldt: betaald</text>
+</svg></div>
+      <figcaption>Doorgetrokken pijlen zijn aanroepen, gestippelde pijlen antwoorden. Tussen stap 4 en stap 23 speelt de agent geen rol: de goedkeuringslink, de gegevens voor het betaalformulier en de sleutels van de betaalaanbieder komen nooit bij de agent. Het geld zelf loopt van koper naar winkelier via de betaalaanbieder, buiten AWS om.</figcaption>
+    </figure>
+  </section>
+
+  <section>
+    <h2>Wie mag wat</h2>
+    <div class="cols">
+      <div class="box"><h3>De agent mag</h3><ul>
+        <li><code>CreatePaymentIntent</code></li><li><code>GetPaymentIntent</code></li><li><code>CancelPaymentIntent</code></li></ul>
+        <p class="small">Een mandje voorstellen, de status lezen, een afgebroken aankoop annuleren.</p></div>
+      <div class="box"><h3>Alleen de backend mag</h3><ul>
+        <li><code>CreateBuyerApprovalUrl</code></li><li><code>InitiatePaymentIntent</code></li><li><code>AuthorizePaymentIntent</code></li><li><code>CapturePaymentIntent</code></li></ul>
+        <p class="small">Afgedwongen met IAM-rollen. Werkt alleen met autorisatietype <code>AWS_IAM</code>.</p></div>
+      <div class="box"><h3>Komt nooit bij de agent</h3><ul>
+        <li>De goedkeuringslink</li><li>Kaart- en walletgegevens</li><li>Sleutels van de betaalaanbieder</li></ul>
+        <p class="small">De link is zelf het bewijs van goedkeuring: wie hem heeft, kan bevestigen.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Als het anders loopt</h2>
+    <div class="tbl"><table>
+      <tr><th>Wat gebeurt er</th><th>Gevolg</th></tr>
+      <tr><td>Het mandje verandert na de goedkeuring</td><td>De intentie krijgt een nieuwe versie; de oude goedkeuring geldt niet meer en de koper moet opnieuw goedkeuren.</td></tr>
+      <tr><td>Er zit meer dan 15 minuten tussen goedkeuren en afrekenen</td><td><code>InitiatePaymentIntent</code> wordt geweigerd.</td></tr>
+      <tr><td>De goedkeuringslink komt bij iemand anders terecht</td><td>Die kan bevestigen. AWS authenticeert de koper niet; dat doet pas de betaalaanbieder bij het betalen.</td></tr>
+      <tr><td>De betaling wordt geweigerd</td><td>De intentie eindigt op <code>FAILED</code>.</td></tr>
+      <tr><td>De winkelier wil pas afschrijven bij verzending</td><td>Strategie <code>FUTURE</code>: stap 20 autoriseert alleen, <code>CapturePaymentIntent</code> schrijft later af.</td></tr>
+      <tr><td>Terugkerende of latere aankoop zonder koper erbij</td><td>Strategie <code>SETUP</code>: de koper keurt één keer goed en slaat een betaalmiddel op. Alleen met Stripe.</td></tr>
+    </table></div>
+    <p class="small col">Bron: de AWS-aankondiging van 29 november 2026 en de developer guide van AgentCore payments (concepten, werking, buyer approval, IAM-rollen). Hoe de pagina precies van de widget hoort dat er is goedgekeurd (stap 13) heb ik niet in detail gelezen.</p>
+  </section>
+</div>
