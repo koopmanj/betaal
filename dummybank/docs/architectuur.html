@@ -1,0 +1,265 @@
+<title>DummyBank architectuur</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap">
+<style>
+/* Layout: one reading column; the two diagrams break out to full width. */
+:root{
+  --bg:#f2f4f6; --surface:#ffffff; --ink:#15212b; --mute:#566573; --line:#cfd6dc;
+  --bank:#0c5f6b; --bank-soft:#e0eef0; --open:#9a5a00; --open-soft:#fbefd9; --done:#1f6b45; --done-soft:#e1f1e7;
+  --display:"Space Grotesk",system-ui,sans-serif; --body:Inter,system-ui,sans-serif; --mono:"IBM Plex Mono",ui-monospace,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#10171d; --surface:#18222a; --ink:#e6ecf0; --mute:#9aa8b4; --line:#33414c;
+  --bank:#6cc6d2; --bank-soft:#17333a; --open:#f0b860; --open-soft:#3a2c12; --done:#7fd0a2; --done-soft:#173326; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#10171d; --surface:#18222a; --ink:#e6ecf0; --mute:#9aa8b4; --line:#33414c;
+  --bank:#6cc6d2; --bank-soft:#17333a; --open:#f0b860; --open-soft:#3a2c12; --done:#7fd0a2; --done-soft:#173326; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font:16px/1.6 var(--body);padding-block:40px 64px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1040px;margin:0 auto;display:flex;flex-direction:column;gap:48px}
+.col{max-width:68ch}
+h1,h2,h3{font-family:var(--display);font-weight:600;line-height:1.2;text-wrap:balance;margin:0}
+h1{font-size:clamp(30px,5vw,44px)} h2{font-size:24px} h3{font-size:17px}
+p{margin:0} section{display:flex;flex-direction:column;gap:16px}
+.eyebrow{font:500 12px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
+.lead{font-size:18px;color:var(--mute)}
+code{font:13px var(--mono);background:var(--bank-soft);padding:1px 5px;border-radius:4px}
+a{color:var(--bank)} a:focus-visible{outline:2px solid var(--bank);outline-offset:2px}
+.status{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}
+.status div{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:14px 16px;min-width:0}
+.status b{display:block;font-family:var(--display)}
+.status span{color:var(--mute);font-size:14px}
+figure{margin:0;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:16px}
+.scroll{overflow-x:auto} figure svg{display:block;min-width:760px;width:100%;height:auto;color:var(--ink);font-family:var(--body)}
+figcaption{color:var(--mute);font-size:14px;margin-top:12px;max-width:80ch}
+.tbl{overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:8px}
+table{border-collapse:collapse;width:100%;min-width:640px;font-size:14.5px}
+th,td{text-align:left;vertical-align:top;padding:10px 14px;border-top:1px solid var(--line)}
+tr:first-child th{border-top:0;font:500 12px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
+.pill{display:inline-block;font:500 12px var(--mono);padding:2px 8px;border-radius:99px;white-space:nowrap}
+.pill.open{background:var(--open-soft);color:var(--open)} .pill.done{background:var(--done-soft);color:var(--done)}
+.decisions{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px}
+.dec{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:16px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.dec p{font-size:14.5px} .dec .adv{color:var(--mute)}
+.dec header{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.dec .id{font:500 12px var(--mono);color:var(--mute)}
+ul.plain{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px}
+pre{margin:0;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:14px 16px;overflow-x:auto;font:13px/1.6 var(--mono)}
+</style>
+
+<div class="wrap">
+  <header class="col" style="display:flex;flex-direction:column;gap:14px">
+    <span class="eyebrow">Architectuurweergave · 1 december 2026</span>
+    <h1>DummyBank: een agent laten betalen bij een bank</h1>
+    <p class="lead">Een gesimuleerde bank met intake en executie van betaalopdrachten, en een MCP-koppeling waarmee een agent binnen een door de klant gegeven mandaat mag betalen. Alles daarbuiten keurt de klant zelf goed op een pagina van de bank.</p>
+  </header>
+
+  <section>
+    <div class="status">
+      <div><b>Gebouwd en getest</b><span>Bankkern, MCP-server, goedkeurpagina, x402-experiment. 14 tests slagen, waaronder één end-to-end via MCP.</span></div>
+      <div><b>Niet uitgevoerd</b><span>Uitrol naar AWS AgentCore. Er was geen AWS-account; de koppeling is beschreven, niet bewezen.</span></div>
+      <div><b>Niet getest</b><span>Een agent met een taalmodel. De demo-agent is een script met vaste toolaanroepen.</span></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Wie praat met wie</h2>
+    <figure>
+      <div class="scroll">
+      <svg viewBox="0 0 980 520" role="img" aria-label="De agent bereikt de bank alleen via de MCP-server; de klant bereikt de bank via een eigen kanaal; limieten en goedkeuring worden in de bank getoetst.">
+        <defs>
+          <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="currentColor"/></marker>
+        </defs>
+        <!-- bank boundary -->
+        <rect x="500" y="20" width="460" height="480" rx="10" fill="var(--bank-soft)" stroke="var(--bank)" stroke-width="1.5"/>
+        <text x="518" y="44" font-size="12" font-weight="600" fill="var(--bank)" letter-spacing="1">DUMMYBANK</text>
+
+        <g fill="var(--surface)" stroke="currentColor" stroke-width="1.2">
+          <rect x="20" y="60" width="170" height="60" rx="6"/>
+          <rect x="20" y="180" width="170" height="60" rx="6"/>
+          <rect x="20" y="300" width="170" height="60" rx="6"/>
+          <rect x="270" y="180" width="160" height="60" rx="6" stroke-dasharray="5 4"/>
+          <rect x="520" y="60" width="190" height="60" rx="6"/>
+          <rect x="750" y="60" width="190" height="60" rx="6"/>
+          <rect x="520" y="180" width="190" height="60" rx="6"/>
+          <rect x="750" y="180" width="190" height="60" rx="6" stroke="var(--bank)" stroke-width="2.2"/>
+          <rect x="520" y="300" width="190" height="60" rx="6"/>
+          <rect x="750" y="300" width="190" height="60" rx="6"/>
+          <rect x="520" y="420" width="420" height="56" rx="6"/>
+        </g>
+        <g font-size="13" font-weight="600" fill="currentColor" text-anchor="middle">
+          <text x="105" y="86">Klant</text>
+          <text x="105" y="206">Agent</text>
+          <text x="105" y="326">Betaalde dienst</text>
+          <text x="350" y="206">AgentCore Gateway</text>
+          <text x="615" y="86">Klantkanaal</text>
+          <text x="845" y="86">Mandaten</text>
+          <text x="615" y="206">MCP-server</text>
+          <text x="845" y="206">Intake en autorisatie</text>
+          <text x="615" y="326">x402-facilitator</text>
+          <text x="845" y="326">Executie</text>
+          <text x="730" y="444">Grootboek en clearing-simulator</text>
+        </g>
+        <g font-size="11.5" fill="var(--mute)" text-anchor="middle">
+          <text x="105" y="104">mens, met pincode</text>
+          <text x="105" y="224">lokaal of AgentCore Runtime</text>
+          <text x="105" y="344">vraagt € 0,25 per aanroep</text>
+          <text x="350" y="224">optioneel, niet gebouwd</text>
+          <text x="615" y="104">mandaat geven, goedkeuren</text>
+          <text x="845" y="104">limiet, budget, vervaltijd</text>
+          <text x="615" y="224">7 tools, token per agent</text>
+          <text x="845" y="224">valideert, toetst mandaat</text>
+          <text x="615" y="344">verify en settle</text>
+          <text x="845" y="344">screening, reservering</text>
+          <text x="730" y="462">dubbel boeken, SCT-cyclus, retouren</text>
+        </g>
+
+        <g stroke="currentColor" stroke-width="1.3" fill="none" marker-end="url(#ah)">
+          <line x1="190" y1="90" x2="518" y2="90"/>
+          <line x1="710" y1="90" x2="748" y2="90"/>
+          <line x1="190" y1="210" x2="268" y2="210"/>
+          <line x1="430" y1="210" x2="518" y2="210"/>
+          <line x1="710" y1="210" x2="748" y2="210"/>
+          <line x1="845" y1="180" x2="845" y2="122"/>
+          <line x1="845" y1="240" x2="845" y2="298"/>
+          <line x1="845" y1="360" x2="845" y2="418"/>
+          <line x1="105" y1="240" x2="105" y2="298"/>
+          <line x1="190" y1="330" x2="518" y2="330"/>
+          <line x1="710" y1="330" x2="748" y2="330"/>
+          <line x1="615" y1="240" x2="615" y2="298"/>
+        </g>
+        <g font-size="11.5" fill="currentColor">
+          <text x="354" y="82" text-anchor="middle">eigen sessie bij de bank, buiten de agent om</text>
+          <text x="229" y="202" text-anchor="middle">MCP</text>
+          <text x="474" y="202" text-anchor="middle">tools/call</text>
+          <text x="853" y="156">toetst</text>
+          <text x="853" y="274">getekend</text>
+          <text x="853" y="394">boekt</text>
+          <text x="113" y="274">GET, krijgt 402</text>
+          <text x="354" y="322" text-anchor="middle">betaalbewijs verifiëren en afrekenen</text>
+          <text x="623" y="274">pay_x402</text>
+        </g>
+      </svg>
+      </div>
+      <figcaption>De agent heeft één ingang: de MCP-server. De klant heeft een eigen ingang die de agent niet kan bedienen. Het dik omrande blok is waar wordt besloten of een opdracht door mag; de limiet staat dus in de bank en niet in de agent of de prompt. AgentCore Gateway kan ervoor worden gezet zonder dat de bank verandert.</figcaption>
+    </figure>
+  </section>
+
+  <section>
+    <h2>Levensloop van een betaalopdracht</h2>
+    <figure>
+      <div class="scroll">
+      <svg viewBox="0 0 980 300" role="img" aria-label="Een betaalopdracht doorloopt intake (ontvangen, geaccepteerd, geautoriseerd) en executie (gereserveerd, ingestuurd, vereffend), met een zijpad voor goedkeuring door de klant.">
+        <defs>
+          <marker id="ah2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 10 5 0 10z" fill="currentColor"/></marker>
+        </defs>
+        <g stroke="var(--mute)" stroke-width="1" fill="none">
+          <path d="M20 30v-8h440v8"/><path d="M500 30v-8h440v8"/>
+        </g>
+        <g font-size="11.5" fill="var(--mute)" text-anchor="middle" letter-spacing="1">
+          <text x="240" y="14">INTAKE</text><text x="720" y="14">EXECUTIE</text>
+        </g>
+        <g fill="var(--surface)" stroke="currentColor" stroke-width="1.2">
+          <rect x="20" y="50" width="120" height="40" rx="6"/>
+          <rect x="180" y="50" width="120" height="40" rx="6"/>
+          <rect x="340" y="50" width="120" height="40" rx="6"/>
+          <rect x="500" y="50" width="120" height="40" rx="6"/>
+          <rect x="660" y="50" width="120" height="40" rx="6"/>
+          <rect x="820" y="50" width="120" height="40" rx="6" fill="var(--done-soft)" stroke="var(--done)"/>
+          <rect x="150" y="150" width="200" height="40" rx="6" fill="var(--open-soft)" stroke="var(--open)"/>
+          <rect x="820" y="180" width="120" height="40" rx="6"/>
+          <rect x="190" y="248" width="120" height="40" rx="6"/>
+          <rect x="350" y="248" width="120" height="40" rx="6"/>
+        </g>
+        <g font-size="11.5" font-family="var(--mono)" fill="currentColor" text-anchor="middle">
+          <text x="80" y="74">RECEIVED</text><text x="240" y="74">ACCEPTED</text><text x="400" y="74">AUTHORISED</text>
+          <text x="560" y="74">RESERVED</text><text x="720" y="74">SUBMITTED</text><text x="880" y="74">SETTLED</text>
+          <text x="250" y="174">PENDING_AUTHORISATION</text><text x="880" y="204">RETURNED</text>
+          <text x="250" y="272">REJECTED</text><text x="410" y="272">CANCELLED</text>
+        </g>
+        <g stroke="currentColor" stroke-width="1.3" fill="none" marker-end="url(#ah2)">
+          <line x1="140" y1="70" x2="178" y2="70"/><line x1="300" y1="70" x2="338" y2="70"/><line x1="460" y1="70" x2="498" y2="70"/>
+          <line x1="620" y1="70" x2="658" y2="70"/><line x1="780" y1="70" x2="818" y2="70"/>
+          <line x1="220" y1="90" x2="220" y2="148"/>
+          <path d="M350 170h50V92"/>
+          <path d="M560 90v36h290V92"/>
+          <line x1="910" y1="90" x2="910" y2="178"/>
+          <line x1="250" y1="226" x2="250" y2="246"/><line x1="410" y1="226" x2="410" y2="246"/>
+        </g>
+        <path d="M60 226h460" stroke="currentColor" stroke-width="1.3" stroke-dasharray="5 4" fill="none"/>
+        <g font-size="11.5" fill="currentColor">
+          <text x="212" y="124" text-anchor="end">buiten mandaat</text>
+          <text x="408" y="140">klant keurt goed</text>
+          <text x="705" y="142" text-anchor="middle">SCT Inst of intern: direct</text>
+          <text x="720" y="42" text-anchor="middle" fill="var(--mute)">SCT: wacht op cyclus</text>
+          <text x="902" y="140" text-anchor="end">retour</text>
+          <text x="532" y="230">vanuit elke stap vóór vereffening</text>
+        </g>
+      </svg>
+      </div>
+      <figcaption>Vóór <code>AUTHORISED</code> wordt er niets gereserveerd. Afwijzen of annuleren geeft reservering en mandaatbudget terug. Een opdracht die niet meer overeenkomt met haar ondertekende autorisatie (ander bedrag, andere begunstigde) wordt in executie geweigerd.</figcaption>
+    </figure>
+  </section>
+
+  <section>
+    <h2>Wat AWS biedt en waar een bank aansluit</h2>
+    <p class="col">AgentCore payments kent twee vormen: machinebetalingen in stablecoins via x402 en MPP (algemeen beschikbaar sinds augustus 2026), en sinds 29 november checkout voor winkelagents via Stripe, PayPal en Amazon Pay. Een connector voor bankoverboekingen heb ik niet gevonden. De bank kan dus niet als betaalmethode in AgentCore payments hangen, maar wel als eigen MCP-server erachter.</p>
+    <div class="tbl"><table>
+      <tr><th>Route</th><th>Hoe</th><th>Wat je ervan leert</th><th>Status</th></tr>
+      <tr><td><b>A. Eigen MCP-server</b></td><td>De bank biedt betaaltools aan. Op AWS: registreren als doel in AgentCore Gateway, agent op Runtime, token via Identity.</td><td>Agent-autorisatie bij de bank zelf: mandaat, step-up, bewijs.</td><td><span class="pill done">Gebouwd</span></td></tr>
+      <tr><td><b>B. x402 op de bankrail</b></td><td>Dienst vraagt betaling met <code>402</code>; de bank reserveert onder mandaat, tekent een betaalbewijs en rekent af als facilitator. Netwerk <code>sepa:eu</code> is een eigen invulling.</td><td>Of betalen per aanroep op een bankrail werkbaar is naast stablecoins.</td><td><span class="pill done">Experiment</span></td></tr>
+      <tr><td><b>C. Achter Stripe of PayPal</b></td><td>De rekening is betaalmiddel bij een ondersteunde aanbieder (iDEAL, incasso).</td><td>Weinig: de bank ziet geen agent.</td><td><span class="pill open">Niet gebouwd</span></td></tr>
+    </table></div>
+    <div class="tbl"><table>
+      <tr><th>AgentCore payments</th><th>AP2</th><th>DummyBank</th></tr>
+      <tr><td>Payment session met <code>maxSpendAmount</code> en vervaltijd</td><td>Open mandate</td><td>Mandaat met limiet per betaling, budget, vervaltijd, begunstigdenlijst</td></tr>
+      <tr><td>Koper keurt exact mandje goed in gehoste widget, 15 minuten geldig</td><td>Gesloten mandate</td><td>Goedkeurpagina gebonden aan bedrag en begunstigde, 15 minuten geldig</td></tr>
+      <tr><td>Ondertekend goedkeuringsbewijs</td><td>SD-JWT</td><td>Ed25519-ondertekend autorisatierecord per opdracht</td></tr>
+      <tr><td><code>ProcessPayment</code> bij een <code>402</code></td><td>–</td><td>Tool <code>pay_x402</code>: reservering plus betaalbewijs</td></tr>
+    </table></div>
+    <p class="col" style="color:var(--mute);font-size:14.5px">De AWS-feiten komen uit zoekresultaten over de AWS-documentatie en uit vakpers; de documentatie zelf was vanuit de bouwomgeving niet te openen. Bronnen staan in <code>docs/onderzoek.md</code>.</p>
+  </section>
+
+  <section>
+    <h2>Kritische besluitmomenten</h2>
+    <p class="col">Vijf besluiten zijn aan jou en bepalen de volgende stap. De rest heb ik gekozen om iets werkends te kunnen bouwen; die zijn goedkoop te herzien.</p>
+    <div class="decisions">
+      <article class="dec"><header><h3>Telt een mandaat als sterke authenticatie?</h3><span class="id">B1</span></header><span><span class="pill open">Jouw besluit</span></span>
+        <p>Binnen het mandaat betaalt de agent zonder dat de klant erbij is. PSD2 kent dat niet als vrijstelling; het lijkt op een vertrouwde begunstigde of terugkerende betaling, elk met eigen voorwaarden.</p>
+        <p class="adv">Advies: beslis of je onderzoekt wat kan of wat nu verdedigbaar is. In het tweede geval altijd een begunstigdenlijst of een lage limiet.</p></article>
+      <article class="dec"><header><h3>Lokaal blijven of naar AWS?</h3><span class="id">B2</span></header><span><span class="pill open">Jouw besluit</span></span>
+        <p>De AgentCore-koppeling is beschreven maar niet uitgevoerd. Nodig: AWS-account en regio, een publiek HTTPS-adres en echte OAuth.</p>
+        <p class="adv">Advies: eerst lokaal een agent met taalmodel tegen de MCP-server, daarna AWS.</p></article>
+      <article class="dec"><header><h3>Hoe bewijst de agent wie hij is?</h3><span class="id">B3</span></header><span><span class="pill open">Jouw besluit</span></span>
+        <p>Nu één vast token per agent. Daarbuiten is OAuth 2.1 nodig, met een token gebonden aan één klant en één agent, intrekbaar door de klant.</p>
+        <p class="adv">Advies: kies de autorisatieserver die je op AWS ook gebruikt.</p></article>
+      <article class="dec"><header><h3>Welk protocol voor machinebetalingen?</h3><span class="id">B4</span></header><span><span class="pill open">Jouw besluit</span></span>
+        <p>Het x402-experiment gebruikt een eigen SEPA-schema dat geen bestaande client kent. Alternatieven: mandaten als AP2 uitdrukken, of wachten op een standaard voor bankrails.</p>
+        <p class="adv">Advies: intern protocolneutraal blijven en aan de rand vertalen. AP2 ligt het dichtst bij wat een bank moet kunnen aantonen.</p></article>
+      <article class="dec"><header><h3>Wie draagt het risico bij een verkeerde betaling?</h3><span class="id">B5</span></header><span><span class="pill open">Jouw besluit</span></span>
+        <p>Het autorisatierecord toont wat is goedgekeurd en hoe. Het toont niet of de agent de bedoeling van de klant goed begreep.</p>
+        <p class="adv">Advies: als onderzoeksvraag behandelen; het prototype logt genoeg om scenario's na te spelen.</p></article>
+      <article class="dec"><header><h3>De bank dwingt de limiet af</h3><span class="id">B6</span></header><span><span class="pill done">Gekozen</span></span>
+        <p>Het mandaat wordt in de bankkern getoetst. Een limiet in AgentCore of in de prompt mag erbovenop, maar is nooit de enige.</p></article>
+      <article class="dec"><header><h3>Goedkeuring buiten de agent om</h3><span class="id">B8</span></header><span><span class="pill done">Gekozen</span></span>
+        <p>De agent krijgt alleen een URL. De bank toont zelf bedrag en begunstigde; de pincode komt nooit in het gesprek. Zwakte: de pincode vervangt echte SCA en heeft geen pogingenlimiet.</p></article>
+      <article class="dec"><header><h3>Autorisatie gebonden aan bedrag en begunstigde</h3><span class="id">B9</span></header><span><span class="pill done">Gekozen</span></span>
+        <p>De executie weigert een opdracht die afwijkt van het ondertekende record. Getest voor wijziging vóór en na goedkeuring.</p></article>
+      <article class="dec"><header><h3>Geen step-up voor machinebetalingen</h3><span class="id">B10</span></header><span><span class="pill done">Gekozen</span></span>
+        <p><code>pay_x402</code> werkt alleen binnen een actief mandaat. De betaling is een reservering die de facilitator afrekent of die na de time-out vrijvalt.</p></article>
+      <article class="dec"><header><h3>Synchroon en in het geheugen</h3><span class="id">B11</span></header><span><span class="pill done">Gekozen</span></span>
+        <p>Intake en executie zijn aparte stappen maar draaien in één proces. Herzien zodra je uitval, herstarts of dubbele aflevering wilt simuleren.</p></article>
+    </div>
+    <p class="col" style="color:var(--mute);font-size:14.5px">Volledige tekst, inclusief B7 (demo-agent is een script) en B12 (retour geeft geen budget terug), staat in <code>docs/besluiten.md</code>.</p>
+  </section>
+
+  <section>
+    <h2>Zelf draaien</h2>
+    <pre>cd dummybank
+npm install
+npm test        # 14 tests
+npm run demo    # gescripte agent doorloopt alle scenario's
+npm start       # http://localhost:8080, MCP op /mcp</pre>
+  </section>
+</div>
