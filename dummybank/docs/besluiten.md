@@ -11,7 +11,7 @@ Het prototype voert een betaling binnen het mandaat uit zonder dat de klant er o
 - **Advies:** houd beide varianten configureerbaar en leg de keuze per scenario vast.
 
 ### B2. Waar draait dit: lokaal of op AWS?
-Alles draait nu lokaal. De koppeling met AgentCore Gateway, Runtime en Identity is beschreven maar niet uitgevoerd: er was geen AWS-account beschikbaar en de AWS-documentatie was vanuit de bouwomgeving niet te openen.
+Alles draait nu lokaal. De koppeling met AgentCore Gateway, Runtime en Identity is beschreven maar niet uitgevoerd: er was geen AWS-account beschikbaar.
 - **Te beslissen:** wil je de stap naar AWS zetten? Dan zijn nodig: een account en regio, een publiek HTTPS-adres voor de bank, en B3.
 - **Advies:** eerst lokaal een echte LLM-agent tegen de MCP-server laten werken (B7). Dat kost niets en laat zien of de tools goed genoeg beschreven zijn. Daarna pas AWS.
 
@@ -40,9 +40,12 @@ Het mandaat wordt in de bankkern getoetst. Een limiet in AgentCore (payment sess
 De demo roept de tools in vaste volgorde aan. Dat maakt tests herhaalbaar, maar zegt niets over hoe een taalmodel met de tools omgaat: of het de idempotentiesleutel hergebruikt, of het de goedkeur-URL doorgeeft in plaats van zelf een uitweg te zoeken.
 *Volgende stap:* een echte agent aansluiten en een paar aanvalsscenario's proberen (verborgen instructies in een factuur, een gewijzigd IBAN).
 
-### B8. Goedkeuring loopt buiten de agent om
-Buiten het mandaat krijgt de agent alleen een URL terug. De klant keurt goed op een pagina van de bank, die bedrag en begunstigde zelf toont. De pincode komt nooit in het gesprek. Ondersteunt de MCP-client URL-mode elicitation, dan opent die de pagina zelf.
-*Bekende zwakte:* de pincode is een plaatsvervanger voor echte SCA en er is geen limiet op het aantal pogingen.
+### B8. Goedkeuring loopt buiten de agent om, maar de link loopt via de agent
+Buiten het mandaat krijgt de agent een URL terug. De klant keurt goed op een pagina van de bank, die bedrag en begunstigde zelf toont en om de pincode vraagt. De pincode komt nooit in het gesprek. Na drie foute pogingen is de goedkeuring geblokkeerd en de opdracht afgewezen.
+
+AWS kiest hier anders: bij AgentCore payments is de approval-URL zelf het bewijs, authenticeert hij de koper niet, en mag de agent hem daarom nooit zien. DummyBank kan de link wel via de agent sturen omdat de pagina erachter de klant authenticeert.
+*Herzien als:* je de goedkeuring zonder authenticatie wilt nabootsen zoals AWS dat doet. Dan moet de link langs een ander kanaal naar de klant (pushbericht in de bank-app) en niet meer in het tool-antwoord staan.
+*Bekende zwakte:* de pincode is een plaatsvervanger voor echte SCA. Een agent met browsertoegang kan de pagina openen en ziet dan bedrag en begunstigde, maar kan zonder pincode niets bevestigen.
 
 ### B9. Elke autorisatie is gebonden aan bedrag en begunstigde
 De bank ondertekent bij autorisatie een record met opdracht, rekeningen, naam en bedrag. De executie weigert een opdracht die daar niet meer mee overeenkomt (redencode `TAMP`). Dit is getest voor wijziging vóór en na goedkeuring.

@@ -54,6 +54,7 @@ export const REASON = {
 };
 const FINAL = new Set(['REJECTED', 'CANCELLED', 'SETTLED', 'RETURNED']);
 const APPROVAL_TTL_MS = 15 * 60 * 1000;
+const MAX_PIN_ATTEMPTS = 3;
 
 export class Bank {
   constructor({ now = () => new Date(), baseUrl = 'http://localhost:8080' } = {}) {
@@ -260,7 +261,16 @@ export class Bank {
       if (order.status === 'PENDING_AUTHORISATION') this.reject(order, 'NOAS', 'Approval expired');
       throw new BankError('APPROVAL_EXPIRED', 'Approval has expired', 410);
     }
-    this.checkPin(approval.customerId, pin);
+    try { this.checkPin(approval.customerId, pin); }
+    catch (e) {
+      // The agent has seen the approval URL, so guessing the PIN must not be possible.
+      approval.failedAttempts = (approval.failedAttempts ?? 0) + 1;
+      if (approval.failedAttempts >= MAX_PIN_ATTEMPTS) {
+        approval.status = 'LOCKED';
+        if (order.status === 'PENDING_AUTHORISATION') this.reject(order, 'NOAS', 'Too many failed authentication attempts');
+      }
+      throw e;
+    }
     if (order.status !== 'PENDING_AUTHORISATION') throw new BankError('APPROVAL_CLOSED', `Order is ${order.status}`, 409);
     if (!approve) {
       approval.status = 'DENIED';

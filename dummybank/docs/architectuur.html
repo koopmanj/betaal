@@ -57,7 +57,7 @@ pre{margin:0;background:var(--surface);border:1px solid var(--line);border-radiu
 
   <section>
     <div class="status">
-      <div><b>Gebouwd en getest</b><span>Bankkern, MCP-server, goedkeurpagina, x402-experiment. 14 tests slagen, waaronder één end-to-end via MCP.</span></div>
+      <div><b>Gebouwd en getest</b><span>Bankkern, MCP-server, goedkeurpagina, x402-experiment. 15 tests slagen, waaronder één end-to-end via MCP.</span></div>
       <div><b>Niet uitgevoerd</b><span>Uitrol naar AWS AgentCore. Er was geen AWS-account; de koppeling is beschreven, niet bewezen.</span></div>
       <div><b>Niet getest</b><span>Een agent met een taalmodel. De demo-agent is een script met vaste toolaanroepen.</span></div>
     </div>
@@ -204,21 +204,25 @@ pre{margin:0;background:var(--surface);border:1px solid var(--line);border-radiu
 
   <section>
     <h2>Wat AWS biedt en waar een bank aansluit</h2>
-    <p class="col">AgentCore payments kent twee vormen: machinebetalingen in stablecoins via x402 en MPP (algemeen beschikbaar sinds augustus 2026), en sinds 29 november checkout voor winkelagents via Stripe, PayPal en Amazon Pay. Een connector voor bankoverboekingen heb ik niet gevonden. De bank kan dus niet als betaalmethode in AgentCore payments hangen, maar wel als eigen MCP-server erachter.</p>
+    <p class="col">AgentCore payments kent twee stromen. In de eerste betaalt een agent per aanroep voor API's en content, met stablecoins over x402 of MPP. In de tweede, nieuw per 29 november, neemt de agent van een winkelier een betaling aan via diens Amazon Pay-, Stripe- of PayPal-account, nadat de koper het exacte mandje heeft goedgekeurd.</p>
+    <p class="col">De lijst connectortypes is gesloten: twee stablecoin-wallets, AWS Billing en die drie aanbieders. Een bank kan dus niet als betaalmethode in AgentCore payments hangen, maar wel als eigen MCP-server achter AgentCore Gateway.</p>
     <div class="tbl"><table>
       <tr><th>Route</th><th>Hoe</th><th>Wat je ervan leert</th><th>Status</th></tr>
       <tr><td><b>A. Eigen MCP-server</b></td><td>De bank biedt betaaltools aan. Op AWS: registreren als doel in AgentCore Gateway, agent op Runtime, token via Identity.</td><td>Agent-autorisatie bij de bank zelf: mandaat, step-up, bewijs.</td><td><span class="pill done">Gebouwd</span></td></tr>
       <tr><td><b>B. x402 op de bankrail</b></td><td>Dienst vraagt betaling met <code>402</code>; de bank reserveert onder mandaat, tekent een betaalbewijs en rekent af als facilitator. Netwerk <code>sepa:eu</code> is een eigen invulling.</td><td>Of betalen per aanroep op een bankrail werkbaar is naast stablecoins.</td><td><span class="pill done">Experiment</span></td></tr>
-      <tr><td><b>C. Achter Stripe of PayPal</b></td><td>De rekening is betaalmiddel bij een ondersteunde aanbieder (iDEAL, incasso).</td><td>Weinig: de bank ziet geen agent.</td><td><span class="pill open">Niet gebouwd</span></td></tr>
+      <tr><td><b>C. Achter Stripe of PayPal</b></td><td>De rekening is betaalmiddel bij de aanbieder van de winkelier, of vult de stablecoin-wallet van de gebruiker.</td><td>Weinig: de bank ziet geen agent.</td><td><span class="pill open">Niet gebouwd</span></td></tr>
     </table></div>
     <div class="tbl"><table>
       <tr><th>AgentCore payments</th><th>AP2</th><th>DummyBank</th></tr>
-      <tr><td>Payment session met <code>maxSpendAmount</code> en vervaltijd</td><td>Open mandate</td><td>Mandaat met limiet per betaling, budget, vervaltijd, begunstigdenlijst</td></tr>
-      <tr><td>Koper keurt exact mandje goed in gehoste widget, 15 minuten geldig</td><td>Gesloten mandate</td><td>Goedkeurpagina gebonden aan bedrag en begunstigde, 15 minuten geldig</td></tr>
-      <tr><td>Ondertekend goedkeuringsbewijs</td><td>SD-JWT</td><td>Ed25519-ondertekend autorisatierecord per opdracht</td></tr>
+      <tr><td><code>PaymentSession</code> met <code>maxSpendAmount</code> en vervaltijd</td><td>Open mandate</td><td>Mandaat met limiet per betaling, budget, vervaltijd, begunstigdenlijst</td></tr>
+      <tr><td>Koper keurt exacte voorwaarden goed in gehoste widget; afrekenen binnen 15 minuten erna</td><td>Gesloten mandate</td><td>Goedkeurpagina gebonden aan bedrag en begunstigde; verzoek vervalt na 15 minuten</td></tr>
+      <tr><td>Approval-URL is zelf het bewijs en authenticeert de koper niet; de agent mag hem nooit zien</td><td>–</td><td>De agent geeft de URL door; goedkeuren vraagt de pincode van de klant, met blokkade na drie foute pogingen</td></tr>
+      <tr><td>Payment mandate, ondertekend, verlaat AgentCore niet</td><td>SD-JWT</td><td>Ed25519-ondertekend autorisatierecord per opdracht</td></tr>
+      <tr><td>Agent-tools maken de intent; alleen de backend beweegt geld</td><td>–</td><td>Agent dient in; alleen de bankkern autoriseert en voert uit</td></tr>
       <tr><td><code>ProcessPayment</code> bij een <code>402</code></td><td>–</td><td>Tool <code>pay_x402</code>: reservering plus betaalbewijs</td></tr>
     </table></div>
-    <p class="col" style="color:var(--mute);font-size:14.5px">De AWS-feiten komen uit zoekresultaten over de AWS-documentatie en uit vakpers; de documentatie zelf was vanuit de bouwomgeving niet te openen. Bronnen staan in <code>docs/onderzoek.md</code>.</p>
+    <p class="col">Het verschil in de derde rij is wat een bank aan dit model toevoegt. AWS zegt zelf dat buyer approval de voorwaarden vastlegt maar de koper niet authenticeert. De bank authenticeert de betaler wel.</p>
+    <p class="col" style="color:var(--mute);font-size:14.5px">De AWS-feiten komen uit de aankondiging van 29 november en de developer guide. Bronnen staan in <code>docs/onderzoek.md</code>.</p>
   </section>
 
   <section>
@@ -243,7 +247,7 @@ pre{margin:0;background:var(--surface);border:1px solid var(--line);border-radiu
       <article class="dec"><header><h3>De bank dwingt de limiet af</h3><span class="id">B6</span></header><span><span class="pill done">Gekozen</span></span>
         <p>Het mandaat wordt in de bankkern getoetst. Een limiet in AgentCore of in de prompt mag erbovenop, maar is nooit de enige.</p></article>
       <article class="dec"><header><h3>Goedkeuring buiten de agent om</h3><span class="id">B8</span></header><span><span class="pill done">Gekozen</span></span>
-        <p>De agent krijgt alleen een URL. De bank toont zelf bedrag en begunstigde; de pincode komt nooit in het gesprek. Zwakte: de pincode vervangt echte SCA en heeft geen pogingenlimiet.</p></article>
+        <p>De agent krijgt alleen een URL. De bank toont zelf bedrag en begunstigde en vraagt de pincode; na drie foute pogingen is de goedkeuring geblokkeerd. AWS houdt de link juist weg bij de agent, omdat hij daar zelf het bewijs is.</p></article>
       <article class="dec"><header><h3>Autorisatie gebonden aan bedrag en begunstigde</h3><span class="id">B9</span></header><span><span class="pill done">Gekozen</span></span>
         <p>De executie weigert een opdracht die afwijkt van het ondertekende record. Getest voor wijziging vóór en na goedkeuring.</p></article>
       <article class="dec"><header><h3>Geen step-up voor machinebetalingen</h3><span class="id">B10</span></header><span><span class="pill done">Gekozen</span></span>
@@ -258,7 +262,7 @@ pre{margin:0;background:var(--surface);border:1px solid var(--line);border-radiu
     <h2>Zelf draaien</h2>
     <pre>cd dummybank
 npm install
-npm test        # 14 tests
+npm test        # 15 tests
 npm run demo    # gescripte agent doorloopt alle scenario's
 npm start       # http://localhost:8080, MCP op /mcp</pre>
   </section>

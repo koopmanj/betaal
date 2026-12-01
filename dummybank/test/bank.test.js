@@ -100,6 +100,15 @@ test('step-up: wrong PIN, approve, deny, expiry', () => {
   assert.equal(c.reasonCode, 'NOAS');
 });
 
+test('step-up locks after three wrong PINs, so whoever holds the URL cannot guess it', () => {
+  const { bank, seed, agent, order } = setup();
+  const o = bank.submitPaymentOrder(order({ amount: 20_000 }), agent);
+  for (let i = 0; i < 3; i++) assert.throws(() => bank.decideApproval(o.approvalId, { pin: '000' + i, approve: true }), (e) => e.code === 'SCA_FAILED');
+  assert.equal(o.status, 'REJECTED');
+  assert.throws(() => bank.decideApproval(o.approvalId, { pin: DEMO.pin, approve: true }), (e) => e.code === 'APPROVAL_CLOSED');
+  assert.equal(seed.payer.balance, 250_000);
+});
+
 test('dynamic linking: order changed after approval request or after authorisation is refused', () => {
   const { bank, seed, agent, customer, order } = setup();
   const a = bank.submitPaymentOrder(order({ amount: 20_000 }), agent);

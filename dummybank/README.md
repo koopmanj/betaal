@@ -14,7 +14,7 @@ Wat erin zit:
 
 ```bash
 npm install
-npm test        # 14 tests: bankkern + end-to-end via MCP
+npm test        # 15 tests: bankkern + end-to-end via MCP
 npm run demo    # gescripte agent doorloopt alle scenario's
 npm start       # server op http://localhost:8080
 ```
@@ -61,4 +61,4 @@ curl -s localhost:8080/v1/mandates -H 'authorization: Bearer demo-customer-token
 
 ## Bewuste beperkingen
 
-Vaste tokens en pincode, geen persistentie, geen limiet op pincodepogingen, geen echte OAuth, synchrone executie in één proces. De server luistert daarom alleen op `127.0.0.1`. Zie `docs/besluiten.md` voor wat daarvan een besluit vraagt.
+Vaste tokens en pincode, geen persistentie, geen echte OAuth, synchrone executie in één proces. De server luistert daarom alleen op `127.0.0.1`. Zie `docs/besluiten.md` voor wat daarvan een besluit vraagt.
